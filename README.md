@@ -21,7 +21,7 @@ Status: content written from general anatomy knowledge and not yet reviewed by a
 
 Live at https://georgephilippou.github.io/body-map/. On iPhone or iPad: Share, then Add to Home Screen. On a Mac: Safari, File, Add to Dock.
 
-`app-update.js` and `sw.js` come from the app update kit and keep installed copies on the newest version. All drawings are saved on first launch so it works offline. After adding or renaming a file, run `python3 ~/Developer/app-update-kit/install.py . --precache style.css manifest.webmanifest js/*.js img/*.webp icons/*.png`.
+`app-update.js` and `sw.js` come from the app update kit and keep installed copies on the newest version. The app itself is saved for offline use on first launch, then `js/offline.js` saves the drawings in the background over the next minute or so. After adding or renaming a file, run `python3 ~/Developer/app-update-kit/install.py . --precache style.css manifest.webmanifest js/*.js icons/*.png`.
 
 ## Rebuilding the drawings
 
