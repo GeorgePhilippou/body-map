@@ -5,7 +5,7 @@ const Move = (() => {
   const REST = { arm: { j: [[-13, 176], [-17.5, 318], [7.5, 443.5]], a: [-1.8, 11.3, 16] }, leg: { j: [[-2.5, 437], [-16, 641.5], [-20.5, 831]], a: [-3.8, -1.4, 90] } };
   const LEN = { arm: [142, 128, 78], leg: [205, 189.5, 84] };
   const unit = a => [Math.sin(a * R), Math.cos(a * R)];
-  const F = { on: false, squat: false, depth: 60, mass: 70, height: 1.75, load: { arm: 5, leg: 3, squat: 0 } }; // Forces mode
+  const F = { on: false, squat: false, depth: 60, mass: 70, height: 1.75, k: 1, load: { arm: 5, leg: 3, squat: 0 } }; // Forces mode
   const sq = limb => F.on && F.squat && limb === 'leg', loadKey = limb => sq(limb) ? 'squat' : limb;
   const pose = () => Forces.squat(F.depth, F.mass, F.height, F.load.squat);
   // absolute direction of each segment: 0 = straight down, positive = forward
@@ -103,13 +103,13 @@ const Move = (() => {
     const ray = (v, r = rad) => { const u = unit(d0 + sign * v); return [o[0] + u[0] * r, o[1] + u[1] * r]; };
     const arc = (a, b) => { let d = ''; const N = 40; for (let i = 0; i <= N; i++) d += (i ? 'L' : 'M') + f(ray(a + (b - a) * i / N)); return d; };
     const e = C.p[ji + 1];
-    if (res) s += `<circle class="piv" cx="${o[0]}" cy="${o[1]}" r="6"/>` + (C.squat ? '' : `<circle id="grab" class="grab ring" cx="${e[0]}" cy="${e[1]}" r="19"/>`);
-    else s += `<path d="${arc(J.min, J.max)}" class="arc"/><path d="${arc(0, base)}" class="arc now"/><circle class="piv" cx="${o[0]}" cy="${o[1]}" r="6"/><circle id="grab" class="grab" cx="${e[0]}" cy="${e[1]}" r="15"/>`;
+    if (res) s += `<circle class="piv" cx="${o[0]}" cy="${o[1]}" r="${6 * F.k}"/>` + (C.squat ? '' : `<circle id="grab" class="grab ring" cx="${e[0]}" cy="${e[1]}" r="${19 * F.k}" style="stroke-width:${4 * F.k}"/>`);
+    else s += `<path d="${arc(J.min, J.max)}" class="arc"/><path d="${arc(0, base)}" class="arc now"/><circle class="piv" cx="${o[0]}" cy="${o[1]}" r="${6 * F.k}"/><circle id="grab" class="grab" cx="${e[0]}" cy="${e[1]}" r="15"/>`;
     svg.innerHTML = s;
   }
   function arrow(x, y, u, n, cls, key) { // from (x, y) along u
-    const X = x + u[0] * n, Y = y + u[1] * n, h = 13, b = [X - u[0] * h, Y - u[1] * h];
-    return `<g class="fa ${cls}" data-h="f:${key}"><path d="M${f([x, y])}L${f(b)}"/><path class="hd" d="M${f([X, Y])}L${f([b[0] - u[1] * 7, b[1] + u[0] * 7])}L${f([b[0] + u[1] * 7, b[1] - u[0] * 7])}Z"/></g>`;
+    n *= F.k; const X = x + u[0] * n, Y = y + u[1] * n, h = 13 * F.k, g = 7 * F.k, b = [X - u[0] * h, Y - u[1] * h];
+    return `<g class="fa ${cls}" data-h="f:${key}"><path stroke-width="${7 * F.k}" d="M${f([x, y])}L${f(b)}"/><path class="hd" d="M${f([X, Y])}L${f([b[0] - u[1] * g, b[1] + u[0] * g])}L${f([b[0] + u[1] * g, b[1] - u[0] * g])}Z"/></g>`;
   }
   function forceArt(r, C, id, ji) {
     const limb = JOINTS[id].limb, o = C.p[ji], load = F.load[loadKey(limb)], big = Math.max(r.pull, r.joint, r.out?.force || 0, 1), size = n => Math.max(24, 125 * n / big);
@@ -120,12 +120,12 @@ const Move = (() => {
     if (C.squat) { q = [C.p[2][0] + 36, 384]; if (load) { const t = rig(limb, -1, [-46, 152], C); s += `<circle class="iron" cx="${t[0]}" cy="${t[1]}" r="${22 + load / 5}"/><circle class="hub" cx="${t[0]}" cy="${t[1]}" r="5"/>`; } }
     else if (load) { const [i, t] = r.spot; q = [C.p[i][0] + (C.p[i + 1][0] - C.p[i][0]) * t, C.p[i][1] + (C.p[i + 1][1] - C.p[i][1]) * t]; const w = edge = 12 + Math.sqrt(load) * 2.6; s += `<circle class="iron" cx="${q[0]}" cy="${q[1]}" r="${w}"/><circle class="hub" cx="${q[0]}" cy="${q[1]}" r="4"/>`; }
     if (q && r.out && Math.abs(q[0] - o[0]) > 6) { // leverage: sideways distance from joint to the line of the weight
-      s += `<path class="lev" data-h="f:lever" d="M${f([o[0], o[1]])}H${q[0].toFixed(1)}M${f([q[0], o[1]])}V${q[1].toFixed(1)}"/>`;
+      s += `<path class="lev" stroke-width="${3 * F.k}" stroke-dasharray="${7 * F.k} ${6 * F.k}" data-h="f:lever" d="M${f([o[0], o[1]])}H${q[0].toFixed(1)}M${f([q[0], o[1]])}V${q[1].toFixed(1)}"/>`;
      
     }
     if (q && r.out) { s += arrow(q[0], q[1] + edge, [0, C.squat ? -1 : 1], size(r.out.force) + 6, 'w', C.squat ? 'floor' : 'load'); }
     if (r.pull > 5) { s += arrow(a[0], a[1], u, size(r.pull), 'm', 'pull'); }
-    if (r.joint > 5) { const v = [r.jointVec[0] / r.joint, r.jointVec[1] / r.joint], n = size(r.joint); s += arrow(o[0] - v[0] * n, o[1] - v[1] * n, v, n, 'j', 'joint'); }
+    if (r.joint > 5) { const v = [r.jointVec[0] / r.joint, r.jointVec[1] / r.joint], n = size(r.joint); s += arrow(o[0] - v[0] * n * F.k, o[1] - v[1] * n * F.k, v, n, 'j', 'joint'); }
     return s;
   }
   // angle the pointer asks for, nearest to the current one

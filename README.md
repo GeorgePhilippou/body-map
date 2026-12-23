@@ -11,7 +11,8 @@ Interactive nervous system, spinal levels and joint movement, in plain English o
 - `js/turns.js`, `img/t-*`: generated pose sheets for all 20 movements, one layer per muscle. `js/turning.js` draws them and gives each label one fixed place that stays clear of the figure at every angle (`plan`).
 - `js/paint.js`: draws the bending bones and muscles on a WebGL canvas.
 - `js/movement.js`: the side-view limb on the Forces and squat pages. A new joint needs an entry in `data-moves.js` and its muscle lines in `plates.js`.
-- `js/app.js`: navigation, search, labels, zoom.
+- `js/zoom.js`: pinch, trackpad, double-tap and button zoom, and dragging to move about. Zoomed in on a movement, the finer picture of that pose (`img/x/`, one file per pose) replaces the sheet once the limb is still.
+- `js/app.js`: navigation, search, labels.
 
 Every nerve, level and joint has its own link, such as `#move-hip-abduction`, `#move-neck-side`, `#median`, `#level-c6`, `#move-knee`, `#forces-elbow`, `#squat-knee`.
 
@@ -21,11 +22,11 @@ Status: content written from general anatomy knowledge and not yet reviewed by a
 
 Live at https://georgephilippou.github.io/body-map/. On iPhone or iPad: Share, then Add to Home Screen. On a Mac: Safari, File, Add to Dock.
 
-`app-update.js` and `sw.js` come from the app update kit and keep installed copies on the newest version. The app itself is saved for offline use on first launch, then `js/offline.js` saves the drawings in the background over the next minute or so. After adding or renaming a file, run `python3 ~/Developer/app-update-kit/install.py . --precache style.css manifest.webmanifest js/*.js icons/*.png`.
+`app-update.js` and `sw.js` come from the app update kit and keep installed copies on the newest version. The app itself is saved for offline use on first launch, then `js/offline.js` saves the drawings in the background over the next minute or so. The finer pictures for zooming are too many to save in advance, so offline they show only for poses already zoomed in on; the ordinary drawing is used otherwise. After adding or renaming a file, run `python3 ~/Developer/app-update-kit/install.py . --precache style.css manifest.webmanifest js/*.js icons/*.png`.
 
 ## Rebuilding the drawings
 
-The source model and scripts are in `../BodyMap-source` (not needed to run the site). Order: `slim2.py` (Blender, from the Z-Anatomy file), `go.sh A.json Bk.json I.json` (renders), then `post.py`, `nv.py`, `plates.py`. For the pose sheets: `exp.py` (Blender), `weights.py`, `pose.py <movement,...>` (quick drafts), `pose.py <movement,...> <processes>`, `turns.py`. Views, ranges and muscles are in `spec.py`; where each muscle attaches is `ATT` in the same file; how each joint moves is in `pose()` in `pose.py`; `bend.py` stretches muscles and skin between the bones they are fixed to. The model names the upper and lower trapezius the wrong way round; `spec.py` corrects for it. Paths inside the scripts point at the scratch folder they were made in and need changing first.
+The source model and scripts are in `../BodyMap-source` (not needed to run the site). Order: `slim2.py` (Blender, from the Z-Anatomy file), `go.sh A.json Bk.json I.json` (renders), then `post.py`, `nv.py`, `plates.py`. For the pose sheets: `exp.py` (Blender), `weights.py`, `pose.py <movement,...>` (quick drafts), `pose.py <movement,...> <processes>`, `MID=1 pose.py ...` again (the half-way poses, `-mid` sheets, which make the movement smoother), `PX=1600 python sharp.py all 4` (the finer pictures, about 20 minutes), `turns.py`. Views, ranges and muscles are in `spec.py`; where each muscle attaches is `ATT` in the same file; how each joint moves is in `pose()` in `pose.py`; `bend.py` stretches muscles and skin between the bones they are fixed to. The model names the upper and lower trapezius the wrong way round; `spec.py` corrects for it. Paths inside the scripts point at the scratch folder they were made in and need changing first.
 
 ## Credits and licence
 

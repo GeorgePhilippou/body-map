@@ -14,7 +14,7 @@
 const LOGIC = 1;
 // Per app (optional): files to save on install so the app works offline after
 // its first launch, and the names of caches this app used before the kit.
-const PRECACHE = ['style.css', 'app-update.js', 'manifest.webmanifest', 'js/app.js', 'js/data-levels.js', 'js/data-moves.js', 'js/data-nerves.js', 'js/data-tests.js', 'js/data-turns.js', 'js/forces.js', 'js/geometry.js', 'js/movement.js', 'js/offline.js', 'js/paint.js', 'js/plates.js', 'js/turning.js', 'js/turns.js', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+const PRECACHE = ['style.css', 'app-update.js', 'manifest.webmanifest', 'js/app.js', 'js/data-levels.js', 'js/data-moves.js', 'js/data-nerves.js', 'js/data-tests.js', 'js/data-turns.js', 'js/forces.js', 'js/geometry.js', 'js/movement.js', 'js/offline.js', 'js/paint.js', 'js/plates.js', 'js/turning.js', 'js/turns.js', 'js/zoom.js', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 const LEGACY = [];
 const SCOPE = new URL(self.registration.scope).pathname;
 const PREFIX = `app:${SCOPE}:`;

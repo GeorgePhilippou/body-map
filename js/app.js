@@ -9,10 +9,18 @@ const key = id => id === 'body' ? 'nervous-system' : id === 'musculo' ? 'musculo
 const byKey = Object.fromEntries(Object.keys(NERVES).map(id => [key(id), id]));
 const link = (id, text) => `<a href="#${key(id)}">${text || NERVES[id].name}</a>`;
 const colour = (id, i) => ({ C: ['#8fd3cb', '#5fb8ae'], T: ['#f7dc8a', '#eec158'], L: ['#f2a98c', '#e58563'], S: ['#c4b5ea', '#a793d8'] })[id[0]][i % 2];
+let home = null, relabel = null; // the whole picture's box, and what puts the labels back after zooming
 let view = '', sel = 'body', lvl = null, joint = 'elbow', turn = 'flexion', dir = 1, back = false, clin = store.get('level') === 'clin', flow = '', bones = store.get('bones') !== '0', vb = null, rear = null, tween = 0, playing = 0;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 const testList = id => TESTS[id] ? `<h2>${id.startsWith('levels') ? 'How levels are tested' : 'How it’s tested'}</h2><ul class="kids vids">${TESTS[id].map(([t, d, v, ch]) => `<li><a href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener"><svg viewBox="0 0 34 24" aria-hidden="true"><rect width="34" height="24" rx="6"/><path d="M14 7l9 5-9 5z"/></svg><b>${t}</b><em>${d}</em><span>YouTube, ${ch}</span></a></li>`).join('')}</ul><p class="small">Demonstrations for clinicians and students. These tests should be done by someone trained.</p>` : '';
+
+/* ---------- looking closer (zoom.js) ---------- */
+let drag = false; // the limb is being dragged
+const Zoom = makeZoom({ fig, stage: $('#stage'), home: () => home, busy: () => drag || null,
+  redraw: () => { if (view === 'movement') return drawMove(); cancelAnimationFrame(tween); vb = Zoom.box(home); fig.setAttribute('viewBox', vb.join(' ')); relabel?.(); },
+  free: t => !t.closest?.('.lab,#grab,.z') && !(view === 'nerves' && t.closest?.('[data-id]')),
+  focus: () => { if (view !== 'movement') return null; if (!turn) { const c = fig.querySelector('.piv'); return c && [+c.getAttribute('cx'), +c.getAttribute('cy')]; } const p = Turn.points(joint, turn); return [0, 1].map(i => p.reduce((a, q) => a + q[i], 0) / p.length); } }); // the + button heads for the muscles or the joint
 
 /* ---------- drawing ---------- */
 const both = s => `<g>${s}</g><g transform="scale(-1,1)">${s}</g>`;
@@ -40,8 +48,9 @@ function fit([x, y, w, h], right = 0) { // expand a box to the stage's shape
   let nw = Math.max(w, h * a), nh = nw / a;
   return [x + w / 2 - nw / 2, y + h / 2 - nh / 2, nw, nh];
 }
-function show(to, done) {
-  cancelAnimationFrame(tween);
+function show(whole, done) {
+  cancelAnimationFrame(tween); if (!vb || home?.join() !== whole.join()) Zoom.reset();
+  home = whole; relabel = done; const to = Zoom.box(whole);
   const from = vb; const set = v => { vb = v; fig.setAttribute('viewBox', v.map(n => n.toFixed(2)).join(' ')); };
   if (!from || calm) { set(to); done(); return; }
   const t0 = performance.now();
@@ -56,15 +65,16 @@ function boxOf(ids) {
 }
 /* Labels stand in a column on one or both sides, each joined to its part by a thin line.
    l = { x, y, text, h (what it highlights), go (page it opens) } */
+const shown = (x, y) => x > vb[0] && x < vb[0] + vb[2] && y > vb[1] && y < vb[1] + vb[3]; // still in the picture when zoomed in
 function labels(list, { left, both: two } = {}) {
   fig.querySelector('#labs')?.remove();
   const g = document.createElementNS(NS, 'g'); g.id = 'labs'; fig.append(g);
   const px = vb[2] / fig.clientWidth, small = fig.clientWidth < 500, fs = (small ? 14.5 : 16) * px, h = 26 * px, m = (small ? 10 : 18) * px, tools = 66 * px;
-  list = list.sort((a, b) => a.y - b.y).map((l, i) => ({ ...l, left: two ? i % 2 === 1 : l.left ?? !!left }));
+  list = list.filter(l => shown(l.x, l.y) || two && !l.one && shown(-l.x, l.y)).sort((a, b) => a.y - b.y).map((l, i) => ({ ...l, left: two ? i % 2 === 1 : l.left ?? !!left }));
   if (two) list.forEach(l => { if (l.left && !l.one) l.x = -l.x; });
   for (const side of [true, false]) {
     const L = list.filter(l => l.left === side); if (!L.length) continue;
-    const top = vb[1] + m + h / 2, end = vb[1] + vb[3] - m - tools - h / 2, pitch = Math.min(h + (small ? 12 : 16) * px, L.length > 1 ? (end - top) / (L.length - 1) : 1e9);
+    const top = vb[1] + (side && small ? m : 58 * px) + h / 2, end = vb[1] + vb[3] - m - tools - h / 2, pitch = Math.min(h + (small ? 12 : 16) * px, L.length > 1 ? (end - top) / (L.length - 1) : 1e9);
     // sit as close to its own part as the spacing allows
     const run = []; L.forEach((l, i) => { run.push({ s: l.y - i * pitch, n: 1 }); while (run.length > 1 && run.at(-2).s / run.at(-2).n > run.at(-1).s / run.at(-1).n) { const b = run.pop(); run.at(-1).s += b.s; run.at(-1).n += b.n; } });
     let i = 0; run.forEach(r => { for (let k = 0; k < r.n; k++, i++) L[i].ly = Math.min(Math.max(r.s / r.n + i * pitch, top + i * pitch), end - (L.length - 1 - i) * pitch); });
@@ -157,13 +167,14 @@ const cur = () => turn ? { ...TURNS[joint][turn], name: PARTS.find(p => p[0] ===
 const angle = () => turn ? Turn.ang[Turn.key(joint, turn)] : Move.ang[joint], put = v => { if (turn) Turn.ang[Turn.key(joint, turn)] = v; if (!turn || turn === 'flexion' && JOINTS[joint]) Move.ang[joint] = v; if (!turn) Turn.ang[Turn.key(joint, 'flexion')] = v; };
 function drawTurn() {
   const k = 'turn-' + Turn.key(joint, turn), T = TURNS[joint][turn], W = fig.clientWidth || 600, H = fig.clientHeight || 800, small = W < 500;
-  if (fig.dataset.mode !== k) { fig.dataset.mode = k; vb = null; pinned = hot = ''; fig.classList.remove('hov', 'bare'); fig.innerHTML = ''; Paint.clear(); }
+  if (fig.dataset.mode !== k) { fig.dataset.mode = k; vb = null; Zoom.reset(); pinned = hot = ''; fig.classList.remove('hov', 'bare'); fig.innerHTML = ''; Paint.clear(); }
   // a small screen has room to name only the muscles that are pulling; a larger one names them all
   const names = Object.keys(SHEETS[Turn.key(joint, turn)].m), sets = small ? [T.pos.on, T.neg.on] : [names], fs = small ? 14.5 : 16;
   const P = Turn.plan(joint, turn, W, H, sets, Object.fromEntries(names.map(n => [n, widthOf(n, fs) + 14]))), now = small && dir < 0 ? 1 : 0;
-  vb = P.vb; fig.setAttribute('viewBox', vb.join(' ')); cancelAnimationFrame(tween);
+  home = P.vb; vb = Zoom.box(home); fig.setAttribute('viewBox', vb.join(' ')); cancelAnimationFrame(tween);
   const key = tools.querySelector('.key'); if (key) key.hidden = small; // no "not pulling" labels to explain
-  steady(Turn.draw(fig, joint, turn, dir).filter(l => P.slots[now][l.name]).map(l => { const { left, slot, x } = P.slots[now][l.name]; return { ...l, left, slot, col: x }; }), k + now + W + 'x' + H, vb[2] / W, fs);
+  steady(Turn.draw(fig, joint, turn, dir).filter(l => P.slots[now][l.name]).map(l => { const { left, slot, x } = P.slots[now][l.name]; return { ...l, left, slot, col: x }; }), k + now + W + 'x' + H + vb.map(n => n.toFixed(1)), vb[2] / W, fs);
+  Turn.fine(fig, joint, turn, Zoom.cam.z, () => view === 'movement' && turn && drawTurn());
 }
 const pen = document.createElement('canvas').getContext('2d'), widthOf = (t, fs) => { pen.font = `600 ${fs}px ${getComputedStyle(document.body).fontFamily}`; return pen.measureText(t).width; };
 /* Labels that keep their place: only the end of the line that touches the muscle moves.
@@ -180,7 +191,7 @@ function steady(list, id, px, fs) {
     if (hot) light(hot);
   }
   list.forEach((l, i) => {
-    const e = g.children[i], [x, el, y] = e.dataset.end.split(',').map(Number); e.classList.toggle('off', !l.on); e.setAttribute('aria-label', l.name + (l.on ? ', pulling' : ', not pulling'));
+    const e = g.children[i], [x, el, y] = e.dataset.end.split(',').map(Number); e.classList.toggle('off', !l.on); e.classList.toggle('gone', !shown(l.x, l.y)); e.setAttribute('aria-label', l.name + (l.on ? ', pulling' : ', not pulling'));
     e.querySelectorAll('path').forEach(p => p.setAttribute('d', `M${l.x},${l.y}L${x + el},${y}H${x}`)); const c = e.querySelector('circle'); c.setAttribute('cx', l.x); c.setAttribute('cy', l.y);
   });
 }
@@ -190,9 +201,10 @@ const say = n => clin ? `${r2(n)} N` : `${kg(n) < 10 ? Math.round(kg(n)) : r2(kg
 { const s = (() => { try { return JSON.parse(store.get('size')); } catch { return null; } })(); if (s?.mass >= 40 && s.mass <= 140) MF.mass = s.mass; if (s?.height >= 1.4 && s.height <= 2.1) MF.height = s.height; }
 function drawMove() {
   if (turn) return drawTurn();
-  if (fig.dataset.mode !== modeKey()) { fig.dataset.mode = modeKey(); vb = null; pinned = hot = ''; fig.classList.remove('hov', 'bare'); }
-  if (!vb) { vb = fit(Move.box(joint)); fig.setAttribute('viewBox', vb.join(' ')); }
-  cancelAnimationFrame(tween); Move.draw(fig, joint, dir); Move.paint(vb); forceKey();
+  if (fig.dataset.mode !== modeKey()) { fig.dataset.mode = modeKey(); vb = null; Zoom.reset(); pinned = hot = ''; fig.classList.remove('hov', 'bare'); }
+  if (!vb) home = fit(Move.box(joint));
+  vb = Zoom.box(home); fig.setAttribute('viewBox', vb.join(' '));
+  cancelAnimationFrame(tween); MF.k = Zoom.cam.z ** -.8; Move.draw(fig, joint, dir); Move.paint(vb); forceKey();
 }
 // The figures sit in a strip under the drawing, in the colours of the arrows, so nothing moves about or covers the limb.
 function forceKey() {
@@ -235,6 +247,7 @@ function movePanel() {
   <input id="angle" type="range" min="${J.min}" max="${J.max}" value="${a}" aria-label="${J.name} angle in degrees">
   <div class="ends"><span>${J.min ? `${J.neg.name} ${-J.min}°` : turn === 'abduction' ? 'Arm at the side' : 'Straight'}</span><span>${J.pos.name} ${J.max}°</span></div>
   <div class="pick" role="group" aria-label="Direction"><button type="button" id="d-pos" aria-pressed="${dir > 0}">${clin ? J.pos.name : J.pos.plain}</button><button type="button" id="d-neg" aria-pressed="${dir < 0}">${clin ? J.neg.name : J.neg.plain}</button></div>
+  <div class="speed" role="group" aria-label="Speed of the movement"><span>Speed</span><div class="seg">${Object.keys(PACE).map(k => `<button type="button" data-pace="${k}" aria-pressed="${k === pace}">${k}</button>`).join('')}</div></div>
   <div id="does"><h2>${D.name}</h2><p class="lead">${does}</p></div>
   <h2>${clin ? 'Main muscles and their nerves' : 'What does the pulling'}</h2>${muscles}
   <div class="note"><h2>Good to know</h2><p>${J.note}</p></div>
@@ -293,11 +306,14 @@ function refreshMove() { // rebuild text without replacing the slider that is be
   const t = document.createElement('div'); t.innerHTML = movePanel(); const old = content.querySelector('.kids'), nu = t.querySelector('.kids');
   if (old) old.replaceWith(nu); $('#does').replaceWith(t.querySelector('#does')); $('#d-pos').setAttribute('aria-pressed', dir > 0); $('#d-neg').setAttribute('aria-pressed', dir < 0); readout();
 }
+// milliseconds for each degree, so that a long movement takes longer than a short one
+const PACE = { Slow: 58, Medium: 26, Fast: 11 }; let pace = PACE[store.get('pace')] ? store.get('pace') : 'Medium';
 function sweep(d) {
   cancelAnimationFrame(playing); const J = cur(), id = joint + turn, from = angle(), to = d > 0 ? J.max : J.min; dir = d; refreshMove(); drawMove();
   if (calm) { put(to); readout(); drawMove(); return; }
-  const t0 = performance.now(), T = 400 + Math.abs(to - from) * 11;
-  const step = t => { if (joint + turn !== id || view !== 'movement') return; const k = Math.min(1, Math.max(0, (t - t0) / T)), e = k * k * (3 - 2 * k); put(k === 1 ? to : Math.round((from + (to - from) * e) * 10) / 10); drawMove(); $('#deg').textContent = Math.round(Math.abs(angle())) + '°'; $('#angle').value = angle(); k < 1 ? playing = requestAnimationFrame(step) : readout(); };
+  let last = performance.now(), run = 0; const far = Math.abs(to - from);
+  const step = t => { if (joint + turn !== id || view !== 'movement') return; run += Math.max(0, t - last) / (400 + far * PACE[pace]); last = Math.max(t, last); const k = Math.min(1, run), e = k * k * (3 - 2 * k); // changing the speed part-way takes effect at once
+    put(k === 1 ? to : Math.round((from + (to - from) * e) * 10) / 10); drawMove(); $('#deg').textContent = Math.round(Math.abs(angle())) + '°'; $('#angle').value = angle(); k < 1 ? playing = requestAnimationFrame(step) : readout(); };
   playing = requestAnimationFrame(step);
 }
 
@@ -329,7 +345,8 @@ function render() {
       const size = () => { MF.mass = +$('#mass').value; MF.height = $('#height').value / 100; store.set('size', JSON.stringify({ mass: MF.mass, height: MF.height })); forceOut(); drawMove(); };
       $('#mass').oninput = size; $('#height').oninput = size;
     } else {
-    $('#d-pos').onclick = () => sweep(1); $('#d-neg').onclick = () => sweep(-1); }
+    $('#d-pos').onclick = () => sweep(1); $('#d-neg').onclick = () => sweep(-1);
+    content.querySelectorAll('[data-pace]').forEach(b => b.onclick = () => { pace = b.dataset.pace; store.set('pace', pace); content.querySelectorAll('[data-pace]').forEach(o => o.setAttribute('aria-pressed', o === b)); }); }
   }
   drawTools(); draw();
 }
@@ -350,10 +367,8 @@ addEventListener('hashchange', route);
 $('#lvl-plain').onclick = () => { clin = false; store.set('level', 'plain'); render(); };
 $('#lvl-clin').onclick = () => { clin = true; store.set('level', 'clin'); render(); };
 
-/* drag the limb */
-let drag = false;
 const pt = e => { const r = fig.getBoundingClientRect(); return [vb[0] + (e.clientX - r.left) / r.width * vb[2], vb[1] + (e.clientY - r.top) / r.height * vb[3]]; };
-fig.addEventListener('pointerdown', e => { if (view === 'movement' && e.target.id === 'grab') { drag = true; cancelAnimationFrame(playing); fig.setPointerCapture(e.pointerId); e.preventDefault(); } });
+fig.addEventListener('pointerdown', e => { if (e.isPrimary && view === 'movement' && e.target.id === 'grab') { drag = true; cancelAnimationFrame(playing); fig.setPointerCapture(e.pointerId); e.preventDefault(); } });
 fig.addEventListener('pointermove', e => { if (drag) setAngle(turn ? Turn.aim(joint, turn, ...pt(e)) : Move.aim(joint, ...pt(e))); });
 for (const n of ['pointerup', 'pointercancel']) fig.addEventListener(n, () => drag = false);
 fig.addEventListener('touchmove', e => { if (drag) e.preventDefault(); }, { passive: false });
