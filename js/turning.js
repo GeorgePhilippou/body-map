@@ -31,7 +31,7 @@ const Turn = (() => {
   function fine(svg, j, t, z, settle) {
     const k = key(j, t), S = SHEETS[k], i = pose(S, k), X = S.x, id = k + '-' + (S.mid ? i >> 1 : i);
     if (z < 1.25 && rest) { rest = null; clearTimeout(still); if (S.mid) return settle(); }
-    if (fineAt && (fineAt !== id || S.mid && i % 2 || z < 1.25 || !svg.querySelector('.fine'))) { svg.querySelectorAll('.fine').forEach(e => e.remove()); svg.querySelector('.turn')?.classList.remove('sharp'); fineAt = ''; }
+    if (fineAt && (fineAt !== id || S.mid && i % 2 || z < 1.25 || !svg.querySelector('.fine'))) { svg.querySelectorAll('.fine').forEach(e => e.remove()); svg.querySelector('.turn')?.classList.remove('sharp', 'ready'); fineAt = ''; }
     clearTimeout(still); if (!X || z < 1.25) return;
     if (S.mid && i % 2) { const a = ang[k]; still = setTimeout(() => { if (cur === k && ang[k] === a) { rest = { k, a }; settle(); } }, 200); return; }
     if (fineAt === id) return;
@@ -39,7 +39,13 @@ const Turn = (() => {
       const im = new Image(); im.src = `img/x/${id}.webp?v=${X.v}`; try { await im.decode(); } catch { return; } // offline and not seen before: the ordinary picture stays
       if (cur !== k || pose(S, k) !== i || fineAt === id || !svg.querySelector('.turn') || !svg.closest('.zoomed')) return;
       for (const g of svg.querySelectorAll('.tb,.tm')) { const [x, y, w, h, X0, Y0, w1, h1] = X.l[g.dataset.m || 'base']; g.insertAdjacentHTML('beforeend', `<svg class="fine" x="${X0}" y="${Y0}" width="${w1}" height="${h1}" viewBox="${x} ${y} ${w} ${h}" preserveAspectRatio="none"><image href="${im.src}" width="${X.w}" height="${X.h}"/></svg>`); }
-      svg.querySelector('.turn').classList.add('sharp'); fineAt = id;
+      // the ordinary picture goes only once every layer of the finer one has loaded and been drawn, or the figure would blink out
+      fineAt = id; const turn = svg.querySelector('.turn'), mine = [...svg.querySelectorAll('.fine')];
+      const ok = await Promise.all(mine.map(e => new Promise(r => { const q = e.firstChild; q.onload = () => r(true); q.onerror = () => r(false); setTimeout(r, 8000, false); })));
+      if (!mine.every(e => e.isConnected)) return; // moved on meanwhile
+      if (!ok.every(Boolean)) { mine.forEach(e => e.remove()); fineAt = ''; return; }
+      turn.classList.add('ready'); await new Promise(r => setTimeout(r, 120));
+      if (mine.every(e => e.isConnected)) turn.classList.add('sharp');
     }, 140);
   }
   /* One fixed place for every label, used at every angle, so that labels never move while the limb does.
