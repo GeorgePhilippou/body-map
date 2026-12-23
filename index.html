@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Body Map</title>
+<meta name="claude:search" content="An interactive map of the human nervous system on a see-through body. Drill down from brain and spinal cord to individual arm and leg nerves, look up spinal levels (dermatomes, myotomes, reflexes), find video links for nerve tests, move the neck, back, arm and leg joints through every direction (flexion, side flexion, abduction, adduction, rotation) or squat, to see which muscles work, and estimate leverage, muscle pull and joint force. Switch between plain English and clinical detail. An anatomy atlas and patient education tool for physiotherapy.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Nerves, spinal levels and joint movement on a see-through body, in plain English or clinical detail.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f1a1b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Body Map">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="logo" href="#nervous-system">Body Map</a>
+  <nav aria-label="Sections">
+    <a href="#nervous-system" data-v="nerves">Nerves</a>
+    <a href="#levels" data-v="levels">Spinal levels</a>
+    <a href="#movement" data-v="movement">Movement</a>
+  </nav>
+  <div class="seg" role="group" aria-label="Reading level">
+    <button id="lvl-plain" type="button">Plain</button>
+    <button id="lvl-clin" type="button">Clinical</button>
+  </div>
+</header>
+<main>
+  <section id="stage" aria-label="Body drawing">
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <svg id="fig" role="img" aria-label="Human body with nerves"></svg>
+    <div id="tools"></div>
+  </section>
+  <section id="panel" tabindex="-1">
+    <div id="find">
+      <input id="search" type="search" placeholder="Search nerves, muscles or symptoms" aria-label="Search" autocomplete="off">
+      <div id="hits" hidden></div>
+    </div>
+    <div id="content" aria-live="polite"></div>
+    <footer>For education, not diagnosis. Drawings are simplified, and people vary. If you have new or worsening symptoms, see a health professional. New bladder or bowel trouble, saddle numbness, or sudden weakness on one side is an emergency: call 999 or 112.
+    <p>Anatomy drawings adapted from <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, based on BodyParts3D, © The Database Center for Life Science, CC BY 4.0. Body Map’s own drawings and code are shared under CC BY-SA 4.0. Some smaller nerves and the skin areas were added by hand.</p></footer>
+  </section>
+</main>
+<script src="js/data-nerves.js"></script>
+<script src="js/data-levels.js"></script>
+<script src="js/data-moves.js"></script>
+<script src="js/data-tests.js"></script>
+<script src="js/forces.js"></script>
+<script src="js/geometry.js"></script>
+<script src="js/plates.js"></script>
+<script src="js/paint.js"></script>
+<script src="js/movement.js"></script>
+<script src="js/data-turns.js"></script>
+<script src="js/turns.js"></script>
+<script src="js/turning.js"></script>
+<script src="js/app.js"></script>
+<script src="app-update.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+/* Spinal levels: where each root is felt, what it moves, and its reflex.
+   Sources of variation are normal: published dermatome maps disagree and neighbours overlap. */
+const LEVELS = [
+  ['C2', 'Back of the head', 'Tucking and tilting the head', '', 'Occipital protuberance'],
+  ['C3', 'Side and front of the neck', 'Bending the neck sideways', '', 'Supraclavicular fossa'],
+  ['C4', 'Top of the shoulders and collarbones', 'Shrugging the shoulders', '', 'Over the acromioclavicular joint'],
+  ['C5', 'Outer upper arm', 'Lifting the arm out to the side', 'Biceps (C5, C6)', 'Lateral side of the antecubital fossa'],
+  ['C6', 'Outer forearm and thumb', 'Bending the elbow, cocking the wrist back', 'Brachioradialis (C5, C6)', 'Thumb, dorsal surface'],
+  ['C7', 'Middle finger', 'Straightening the elbow', 'Triceps (C6, C7)', 'Middle finger, dorsal surface'],
+  ['C8', 'Little finger and that side of the hand', 'Curling the fingers into a grip', '', 'Little finger, dorsal surface'],
+  ['T1', 'Inner forearm, near the elbow', 'Spreading the fingers', '', 'Medial side of the antecubital fossa'],
+  ['T2', 'Inner upper arm and upper chest', 'Rib muscles for breathing', '', 'Apex of the axilla'],
+  ['T3', 'Upper chest', 'Rib muscles for breathing', '', 'Third intercostal space'],
+  ['T4', 'Chest, level with the nipples', 'Rib muscles for breathing', '', 'Fourth intercostal space, nipple line'],
+  ['T5', 'Chest, just below the nipples', 'Rib muscles for breathing', '', 'Fifth intercostal space'],
+  ['T6', 'Bottom of the breastbone', 'Rib muscles for breathing', '', 'Level of the xiphisternum'],
+  ['T7', 'Upper tummy', 'Rib and tummy muscles', '', 'Quarter of the way from xiphisternum to umbilicus'],
+  ['T8', 'Upper tummy', 'Rib and tummy muscles', '', 'Halfway from xiphisternum to umbilicus'],
+  ['T9', 'Just above the belly button', 'Tummy muscles', '', 'Three quarters of the way from xiphisternum to umbilicus'],
+  ['T10', 'Belly button', 'Tummy muscles', '', 'Level of the umbilicus'],
+  ['T11', 'Below the belly button', 'Tummy muscles', '', 'Between umbilicus and inguinal ligament'],
+  ['T12', 'Lowest part of the tummy', 'Tummy muscles', '', 'Midpoint of the inguinal ligament'],
+  ['L1', 'Groin and top of the thigh', 'Helps bend the hip', '', 'Between the T12 and L2 points'],
+  ['L2', 'Front of the thigh', 'Lifting the knee (bending the hip)', '', 'Mid-anterior thigh'],
+  ['L3', 'Lower thigh and inner knee', 'Straightening the knee', 'Knee jerk (L3, L4)', 'Medial femoral condyle'],
+  ['L4', 'Inner shin and ankle', 'Pulling the foot up', 'Knee jerk (L3, L4)', 'Medial malleolus'],
+  ['L5', 'Outer shin, top of the foot, big toe', 'Lifting the big toe', '', 'Dorsum of the foot, third MTP joint'],
+  ['S1', 'Outer foot, heel and back of the calf', 'Going up on tiptoe', 'Ankle jerk (S1, S2)', 'Lateral side of the heel'],
+  ['S2', 'Back of the thigh and knee', 'Helps bend the knee and curl the toes', 'Ankle jerk (S1, S2)', 'Midpoint of the popliteal fossa'],
+  ['S3', 'Inner buttock', 'Pelvic floor, bladder and bowel', '', 'Ischial tuberosity'],
+  ['S4–5', 'Around the back passage', 'Pelvic floor, bladder and bowel', 'Anal wink', 'Perianal area']
+].map(([id, skin, move, reflex, point]) => ({ id, key: 'level-' + id.toLowerCase().replace('–', '-'), skin, move, reflex, point,
+  region: { C: 'Neck (cervical)', T: 'Mid back (thoracic)', L: 'Lower back (lumbar)', S: 'Base of the spine (sacral)' }[id[0]] }));

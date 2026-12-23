@@ -1,0 +1,36 @@
+# Body Map
+
+Interactive nervous system, spinal levels and joint movement, in plain English or clinical detail. Plain HTML, CSS and JavaScript, no build step.
+
+- `js/data-nerves.js`, `js/data-levels.js`, `js/data-moves.js`: all the wording and facts. Correct content here.
+- `js/data-tests.js`: YouTube links for nerve tests. Swap a video by changing its id.
+- `js/forces.js`: static force estimate, with sources in its header. Tests: `node --test test/*.test.js`.
+- `js/plates.js`, `img/`: generated anatomy (plates, nerve paths, skin areas, muscle lines). Don't edit by hand; see Rebuilding.
+- `js/geometry.js`: label positions and small drawing helpers.
+- `js/data-turns.js`: wording and ranges for side bending, abduction, rotation and so on, plus the neck and back. `DOES` holds what each forward-and-back movement does.
+- `js/turns.js`, `img/t-*`: generated pose sheets for those movements, one layer per muscle. `js/turning.js` draws them.
+- `js/paint.js`: draws the bending bones and muscles on a WebGL canvas.
+- `js/movement.js`: limb kinematics. A new joint needs an entry in `data-moves.js` and its muscle lines in `plates.js`.
+- `js/app.js`: navigation, search, labels, zoom.
+
+Every nerve, level and joint has its own link, such as `#move-hip-abduction`, `#move-neck-side`, `#median`, `#level-c6`, `#move-knee`, `#forces-elbow`, `#squat-knee`.
+
+Status: content written from general anatomy knowledge and not yet reviewed by a clinician. The phrenic, cervical plexus, inferior gluteal, vagus branches, lower sympathetic and gut nerves, and all the skin areas (dermatomes), were drawn by hand and need checking. Test videos were picked by title and channel and still need watching.
+
+## Installing and updating
+
+Live at https://georgephilippou.github.io/body-map/. On iPhone or iPad: Share, then Add to Home Screen. On a Mac: Safari, File, Add to Dock.
+
+`app-update.js` and `sw.js` come from the app update kit and keep installed copies on the newest version. All drawings are saved on first launch so it works offline. After adding or renaming a file, run `python3 ~/Developer/app-update-kit/install.py . --precache style.css manifest.webmanifest js/*.js img/*.webp icons/*.png`.
+
+## Rebuilding the drawings
+
+The source model and scripts are in `../BodyMap-source` (not needed to run the site). Order: `slim2.py` (Blender, from the Z-Anatomy file), `go.sh A.json Bk.json I.json` (renders), then `post.py`, `nv.py`, `plates.py`. For the pose sheets: `exp.py` (Blender), `weights.py`, `pose.py <movement,...> <processes>`, `turns.py`. Views, ranges and muscles are in `spec.py`; how each joint moves is in `pose()` in `pose.py`. Paths inside the scripts point at the scratch folder they were made in and need changing first.
+
+## Credits and licence
+
+Anatomy adapted from [Z-Anatomy](https://www.z-anatomy.com) by Gauthier Kervyn and others, CC BY-SA 4.0, based on BodyParts3D, © The Database Center for Life Science, CC BY 4.0. Changes: rendered to flat plates, gaps in the skin closed, body made neutral, some nerves and all skin areas added. Under the share-alike term, Body Map's drawings and code are also CC BY-SA 4.0. Keep the credit in the page footer.
+
+## Movement ranges
+
+Ranges in `data-turns.js` were set from [Physiopedia](https://www.physio-pedia.com/Range_of_Motion_Normative_Values) and the [Australian DVA joint table](https://clik.dva.gov.au/revocation-garp-4/medical-impairment/part-system-specific-assessment/chapter-3-impairment-spine-and-limbs/part-35-ranges-joint-movement/table-351-average-ranges-joint-movements), which differ from each other. No source was found for knee rotation, so those figures are rough. How a movement is shared between spinal levels, and the shoulder blade's part in lifting the arm, are simplified. None of this has been reviewed by a clinician.
