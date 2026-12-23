@@ -9,7 +9,7 @@ const key = id => id === 'body' ? 'nervous-system' : id === 'musculo' ? 'musculo
 const byKey = Object.fromEntries(Object.keys(NERVES).map(id => [key(id), id]));
 const link = (id, text) => `<a href="#${key(id)}">${text || NERVES[id].name}</a>`;
 const colour = (id, i) => ({ C: ['#8fd3cb', '#5fb8ae'], T: ['#f7dc8a', '#eec158'], L: ['#f2a98c', '#e58563'], S: ['#c4b5ea', '#a793d8'] })[id[0]][i % 2];
-let view = '', sel = 'body', lvl = null, joint = 'elbow', turn = '', dir = 1, back = false, clin = store.get('level') === 'clin', flow = '', bones = store.get('bones') !== '0', vb = null, rear = null, tween = 0, playing = 0;
+let view = '', sel = 'body', lvl = null, joint = 'elbow', turn = 'flexion', dir = 1, back = false, clin = store.get('level') === 'clin', flow = '', bones = store.get('bones') !== '0', vb = null, rear = null, tween = 0, playing = 0;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 const testList = id => TESTS[id] ? `<h2>${id.startsWith('levels') ? 'How levels are tested' : 'How it’s tested'}</h2><ul class="kids vids">${TESTS[id].map(([t, d, v, ch]) => `<li><a href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener"><svg viewBox="0 0 34 24" aria-hidden="true"><rect width="34" height="24" rx="6"/><path d="M14 7l9 5-9 5z"/></svg><b>${t}</b><em>${d}</em><span>YouTube, ${ch}</span></a></li>`).join('')}</ul><p class="small">Demonstrations for clinicians and students. These tests should be done by someone trained.</p>` : '';
@@ -36,7 +36,7 @@ function nerveSVG(view) {
 const FULL = [-205, 0, 410, 884], ROOMY = [-262, 0, 524, 884], full = () => fig.clientWidth / fig.clientHeight < .8 ? ROOMY : FULL; // side room for labels on a tall, narrow stage
 function fit([x, y, w, h], right = 0) { // expand a box to the stage's shape
   const W = fig.clientWidth || 600, H = fig.clientHeight || 800, a = W / H;
-  w += right; if (view !== 'movement') h *= H / (H - 62); // clear of the buttons
+  w += right; if (view !== 'movement' || MF.on) h *= H / (H - (view === 'movement' && W < 500 ? 78 : 70)); // clear of the strip or buttons
   let nw = Math.max(w, h * a), nh = nw / a;
   return [x + w / 2 - nw / 2, y + h / 2 - nh / 2, nw, nh];
 }
@@ -56,18 +56,15 @@ function boxOf(ids) {
 }
 /* Labels stand in a column on one or both sides, each joined to its part by a thin line.
    l = { x, y, text, h (what it highlights), go (page it opens) } */
-function labels(list, { left, low, from, both: two } = {}) {
+function labels(list, { left, both: two } = {}) {
   fig.querySelector('#labs')?.remove();
   const g = document.createElementNS(NS, 'g'); g.id = 'labs'; fig.append(g);
-  const px = vb[2] / fig.clientWidth, small = fig.clientWidth < 500, fs = (small ? 14.5 : 16) * px, h = 26 * px, m = (small ? 10 : 18) * px, tools = view === 'movement' ? 0 : 66 * px;
+  const px = vb[2] / fig.clientWidth, small = fig.clientWidth < 500, fs = (small ? 14.5 : 16) * px, h = 26 * px, m = (small ? 10 : 18) * px, tools = 66 * px;
   list = list.sort((a, b) => a.y - b.y).map((l, i) => ({ ...l, left: two ? i % 2 === 1 : l.left ?? !!left }));
   if (two) list.forEach(l => { if (l.left && !l.one) l.x = -l.x; });
   for (const side of [true, false]) {
     const L = list.filter(l => l.left === side); if (!L.length) continue;
     const top = vb[1] + m + h / 2, end = vb[1] + vb[3] - m - tools - h / 2, pitch = Math.min(h + (small ? 12 : 16) * px, L.length > 1 ? (end - top) / (L.length - 1) : 1e9);
-    if (low) { // stack in the clear space above or below the limb, ordered so the lines don't cross
-      const n = (L.length - 1) * pitch, t = low > 0 ? Math.min(from + 44 * px, end - n) : Math.max(top, from - 44 * px - n), k = (side ? 1 : -1) * low; L.sort((a, b) => (a.x - b.x) * k).forEach((l, i) => l.ly = t + i * pitch); continue;
-    }
     // sit as close to its own part as the spacing allows
     const run = []; L.forEach((l, i) => { run.push({ s: l.y - i * pitch, n: 1 }); while (run.length > 1 && run.at(-2).s / run.at(-2).n > run.at(-1).s / run.at(-1).n) { const b = run.pop(); run.at(-1).s += b.s; run.at(-1).n += b.n; } });
     let i = 0; run.forEach(r => { for (let k = 0; k < r.n; k++, i++) L[i].ly = Math.min(Math.max(r.s / r.n + i * pitch, top + i * pitch), end - (L.length - 1 - i) * pitch); });
@@ -98,17 +95,16 @@ function light(k) {
   const parts = [...fig.querySelectorAll('[data-id],.z,.fa,.lev,.hit[data-h]')], any = !!k && parts.some(has);
   fig.classList.toggle('hov', any);
   parts.forEach(e => e.classList.toggle('hot', any && has(e)));
-  fig.querySelectorAll('.lab').forEach(e => e.classList.toggle('hot', any && e.dataset.h === k));
-  const m = t === 'm' && view === 'movement' ? v : ''; if (turn) { fig.classList.toggle('hov', !!m || any); Turn.setHot(m, fig); } else Move.setHot(m);
+  [...fig.querySelectorAll('.lab'), ...tools.querySelectorAll('[data-h]')].forEach(e => e.classList.toggle('hot', any && e.dataset.h === k));
+  const m = t === 'm' && view === 'movement' ? v : ''; if (turn) { fig.classList.toggle('hov', !!m || any); Turn.setHot(m, fig); }
 }
-const MUSCLE = [[/^biceps b/i, 'Biceps'], [/^triceps/i, 'Triceps'], [/^brachialis/i, 'Brachialis'], [/^flexor carpi|^palmaris/i, 'Wrist flexors'], [/^extensor carpi/i, 'Wrist extensors'], [/^gastroc|^soleus/i, 'Calf']];
 const keyOf = e => {
   const g = e.closest?.('[data-h],[data-id]'); if (g) return g.dataset.h || 'n:' + g.dataset.id;
   const a = e.closest?.('#content a[href^="#"],#content .kids [data-m]'); if (!a) return '';
-  if (view === 'movement') { if (a.dataset.m) return 'm:' + a.dataset.m; if (turn) return ''; const n = a.querySelector('b')?.textContent || ''; const m = MUSCLE.find(q => q[0].test(n))?.[1] || Object.keys(MUSCLES).find(q => q === n); return m ? 'm:' + m : ''; }
+  if (view === 'movement') return a.dataset.m ? 'm:' + a.dataset.m : '';
   const h = a.getAttribute('href').slice(1), l = LEVELS.find(q => q.key === h); return l ? 'z:' + l.id : byKey[h] ? 'n:' + byKey[h] : '';
 };
-for (const box of [fig, content]) {
+for (const box of [fig, content, tools]) {
   box.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !drag) { const k = keyOf(e.target); if (k !== hot) light(k || pinned); } });
   box.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') light(pinned); });
   box.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) light(keyOf(e.target)); });
@@ -116,7 +112,7 @@ for (const box of [fig, content]) {
 }
 fig.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('.lab')) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });
 // tapping a muscle or force, which has no page of its own, keeps it lit until it is tapped again
-fig.addEventListener('click', e => { if (view !== 'movement') return; const k = keyOf(e.target); pinned = k && k !== pinned ? k : ''; light(pinned); });
+for (const box of [fig, tools]) box.addEventListener('click', e => { if (view !== 'movement') return; const k = keyOf(e.target); pinned = k && k !== pinned ? k : ''; light(pinned); });
 
 function drawNerves() {
   const sc = scene();
@@ -156,34 +152,53 @@ function drawLevels() {
   show(fit(full()), () => labels(ids.map(id => ({ x: set[id][1], y: set[id][2], text: id, h: 'z:' + id, go: LEVELS.find(l => l.id === id).key })).concat(extra), { both: !lvl }));
 }
 
-let mlabs = [];
 const cur = () => turn ? { ...TURNS[joint][turn], name: PARTS.find(p => p[0] === joint)[1] } : JOINTS[joint];
-const angle = () => turn ? Turn.ang[Turn.key(joint, turn)] : Move.ang[joint], put = v => { if (turn) Turn.ang[Turn.key(joint, turn)] = v; else Move.ang[joint] = v; };
+// the forward-and-back angle is shared with the Forces page
+const angle = () => turn ? Turn.ang[Turn.key(joint, turn)] : Move.ang[joint], put = v => { if (turn) Turn.ang[Turn.key(joint, turn)] = v; if (!turn || turn === 'flexion' && JOINTS[joint]) Move.ang[joint] = v; if (!turn) Turn.ang[Turn.key(joint, 'flexion')] = v; };
 function drawTurn() {
-  const k = 'turn-' + Turn.key(joint, turn);
+  const k = 'turn-' + Turn.key(joint, turn), T = TURNS[joint][turn], W = fig.clientWidth || 600, H = fig.clientHeight || 800, small = W < 500;
   if (fig.dataset.mode !== k) { fig.dataset.mode = k; vb = null; pinned = hot = ''; fig.classList.remove('hov', 'bare'); fig.innerHTML = ''; Paint.clear(); }
-  if (!vb) { const b = Turn.box(joint, turn), room = Math.max(0, fig.clientWidth - (fig.clientWidth < 500 ? 36 : b[2] > b[3] * .75 ? 130 : 280)) / fig.clientWidth; vb = fit([b[0] + b[2] / 2 - b[2] / room / 2, b[1], b[2] / room, b[3]]); fig.setAttribute('viewBox', vb.join(' ')); }
-  cancelAnimationFrame(tween);
-  const small = fig.clientWidth < 500, px = vb[2] / fig.clientWidth, L = Turn.draw(fig, joint, turn, dir).filter(l => l.on || !small).sort((a, b) => a.x - b.x), half = L.length > 1 ? Math.ceil(L.length / 2) : 0;
-  // on a small screen use one side: the one where the names cover the fewest points, then the nearer one
-  const wide = Math.max(...L.map(l => l.name.length)) * 7.6 * px + 30 * px, mid = L.reduce((a, l) => a + l.x, 0) / L.length - vb[0], cost = left => L.filter(l => left ? l.x < vb[0] + wide : l.x > vb[0] + vb[2] - wide).length * 1e4 + (left ? mid : vb[2] - mid), one = cost(true) < cost(false);
-  labels(L.map((l, i) => ({ x: l.x, y: l.y, h: 'm:' + l.name, text: l.name + (l.on && !small ? ': pulling' : ''), left: small ? one : i < half })));
+  // a small screen has room to name only the muscles that are pulling; a larger one names them all
+  const names = Object.keys(SHEETS[Turn.key(joint, turn)].m), sets = small ? [T.pos.on, T.neg.on] : [names], fs = small ? 14.5 : 16;
+  const P = Turn.plan(joint, turn, W, H, sets, Object.fromEntries(names.map(n => [n, widthOf(n, fs) + 14]))), now = small && dir < 0 ? 1 : 0;
+  vb = P.vb; fig.setAttribute('viewBox', vb.join(' ')); cancelAnimationFrame(tween);
+  const key = tools.querySelector('.key'); if (key) key.hidden = small; // no "not pulling" labels to explain
+  steady(Turn.draw(fig, joint, turn, dir).filter(l => P.slots[now][l.name]).map(l => { const { left, slot, x } = P.slots[now][l.name]; return { ...l, left, slot, col: x }; }), k + now + W + 'x' + H, vb[2] / W, fs);
 }
-const MF = Move.F, squatting = () => !!JOINTS[joint] && Move.sq(JOINTS[joint].limb), modeKey = () => (squatting() ? 'squat-' : MF.on ? 'forces-' : 'move-') + joint;
+const pen = document.createElement('canvas').getContext('2d'), widthOf = (t, fs) => { pen.font = `600 ${fs}px ${getComputedStyle(document.body).fontFamily}`; return pen.measureText(t).width; };
+/* Labels that keep their place: only the end of the line that touches the muscle moves.
+   list: { name, on, x, y: the point on the muscle, left, slot, col: side, height and column in pixels, from Turn.plan } */
+function steady(list, id, px, fs) {
+  let g = fig.querySelector('#labs');
+  if (g?.dataset.id !== id) {
+    g?.remove(); g = document.createElementNS(NS, 'g'); g.id = 'labs'; g.dataset.id = id; fig.append(g);
+    for (const l of list) {
+      const e = document.createElementNS(NS, 'g'), w = (widthOf(l.name, fs) + 14) * px, x = vb[0] + l.col * px - (l.left ? w : 0), y = vb[1] + l.slot * px; e.setAttribute('class', 'lab'); e.dataset.h = 'm:' + l.name; e.setAttribute('tabindex', '0'); e.setAttribute('role', 'button');
+      e.innerHTML = `<path class="halo" stroke-width="${3.6 * px}"/><path stroke-width="${1.2 * px}"/><circle r="${3.4 * px}" stroke-width="${1.2 * px}"/><rect x="${x}" y="${y - 13 * px}" width="${w}" height="${26 * px}" rx="${5 * px}"/><text x="${x + 7 * px}" y="${y + fs * .34 * px}" font-size="${fs * px}" stroke-width="${4 * px}"></text>`;
+      e.querySelector('text').textContent = l.name; e.dataset.end = [l.left ? x + w : x, (l.left ? 8 : -8) * px, y]; g.append(e);
+    }
+    if (hot) light(hot);
+  }
+  list.forEach((l, i) => {
+    const e = g.children[i], [x, el, y] = e.dataset.end.split(',').map(Number); e.classList.toggle('off', !l.on); e.setAttribute('aria-label', l.name + (l.on ? ', pulling' : ', not pulling'));
+    e.querySelectorAll('path').forEach(p => p.setAttribute('d', `M${l.x},${l.y}L${x + el},${y}H${x}`)); const c = e.querySelector('circle'); c.setAttribute('cx', l.x); c.setAttribute('cy', l.y);
+  });
+}
+const MF = Move.F, squatting = () => !!JOINTS[joint] && Move.sq(JOINTS[joint].limb), modeKey = () => (squatting() ? 'squat-' : 'forces-') + joint;
 const r2 = n => n < 10 ? Math.round(n) : n < 100 ? Math.round(n / 5) * 5 : Math.round(n / 10) * 10, kg = n => n / 9.81;
 const say = n => clin ? `${r2(n)} N` : `${kg(n) < 10 ? Math.round(kg(n)) : r2(kg(n))} kg`;
 { const s = (() => { try { return JSON.parse(store.get('size')); } catch { return null; } })(); if (s?.mass >= 40 && s.mass <= 140) MF.mass = s.mass; if (s?.height >= 1.4 && s.height <= 2.1) MF.height = s.height; }
-// which side of the drawing is free for labels
-const where = () => JOINTS[joint].limb === 'arm' ? Move.reach(joint) : { left: joint === 'hip' || squatting() };
-function drawMove(anim) {
+function drawMove() {
   if (turn) return drawTurn();
-  const J = JOINTS[joint];
   if (fig.dataset.mode !== modeKey()) { fig.dataset.mode = modeKey(); vb = null; pinned = hot = ''; fig.classList.remove('hov', 'bare'); }
-  if (!vb) { vb = fit(Move.box(joint)); if (fig.clientWidth < 500) vb[0] += (where().left === false ? 1 : -1) * Math.max(0, Math.min(90, (vb[2] - Move.box(joint)[2]) / 2)); fig.setAttribute('viewBox', vb.join(' ')); }
-  cancelAnimationFrame(tween);
-  mlabs = Move.draw(fig, joint, dir); Move.paint(vb);
-  if (Move.F.on) { const r = Move.forces(joint); labels(mlabs.map(l => ({ x: l.x, y: l.y, h: 'f:' + l.kind, text: { lever: `Leverage ${Math.round(r.out?.arm * 100)} cm`, load: `Weight ${say(r.out?.force)}`, floor: `Floor push ${say(r.out?.force)}`, pull: `Muscle pull ${say(r.pull)}`, joint: `Joint force ${say(r.joint)}` }[l.kind] })), where()); return; }
-  labels(mlabs.filter(l => l.on || fig.clientWidth >= 500).map(l => ({ x: l.x, y: l.y, h: 'm:' + l.name, text: l.name + (l.on ? ': pulling' : ': lengthening') })), where());
+  if (!vb) { vb = fit(Move.box(joint)); fig.setAttribute('viewBox', vb.join(' ')); }
+  cancelAnimationFrame(tween); Move.draw(fig, joint, dir); Move.paint(vb); forceKey();
+}
+// The figures sit in a strip under the drawing, in the colours of the arrows, so nothing moves about or covers the limb.
+function forceKey() {
+  const r = Move.forces(joint), s = squatting(), v = { load: r.out ? say(r.out.force) : 'none', lever: r.out ? `${Math.round(r.out.arm * 100)} cm` : 'none', pull: say(r.pull), joint: say(r.joint) };
+  if (!tools.querySelector('.fkey')) tools.innerHTML = `<div class="fkey">${[['load', s ? 'Floor push' : 'Weight', 'w'], ['lever', 'Leverage', 'w dash'], ['pull', 'Muscle pull', 'm'], ['joint', 'Joint force', 'j']].map(([k, t, c]) => `<div tabindex="0" role="button" data-k="${k}" data-h="f:${k === 'load' && s ? 'floor' : k}"><i class="${c}"></i><span>${t}</span><b></b></div>`).join('')}</div>`;
+  tools.querySelectorAll('[data-k]').forEach(e => e.lastChild.textContent = v[e.dataset.k]);
 }
 
 /* ---------- panel ---------- */
@@ -212,13 +227,13 @@ function levelPanel() {
   ${grid}<p>${clin ? 'Published dermatome maps differ and adjacent roots overlap, so single-root loss is often patchy. Myotomes shown are the usual screening movements; every movement has more than one root.' : 'Neighbouring strips overlap, so real symptoms rarely follow the edges exactly.'}</p>`;
 }
 function movePanel() {
-  const J = cur(), D = dir > 0 ? J.pos : J.neg, a = angle(), does = D.does || DOES[joint][dir > 0 ? 0 : 1];
-  const muscles = `<ul class="kids">${D.muscles.map(([m, r, id, nm, role, fig]) => { const inner = `<b>${m}</b><span>${nm}${clin ? ', ' + r : /nerve|branch|plexus/i.test(nm) ? '' : ' nerve'}</span>${role ? `<em>${role}</em>` : ''}`, k = turn && SHEETS[Turn.key(joint, turn)].m[fig || m] ? ` data-m="${fig || m}"` : ''; return `<li>${id ? `<a href="#${key(id)}"${k}>${inner}</a>` : `<div${k}>${inner}</div>`}</li>`; }).join('')}</ul>`;
+  const J = cur(), D = dir > 0 ? J.pos : J.neg, a = angle(), does = D.does;
   if (MF.on) return forcePanel();
+  const muscles = `<ul class="kids">${D.muscles.map(([m, r, id, nm, role, fig]) => { const inner = `<b>${m}</b><span>${nm}${clin ? ', ' + r : /nerve|branch|plexus/i.test(nm) ? '' : ' nerve'}</span>${role ? `<em>${role}</em>` : ''}`, k = !MF.on && SHEETS[Turn.key(joint, turn)].m[fig || m] ? ` data-m="${fig || m}"` : ''; return `<li>${id ? `<a href="#${key(id)}"${k}>${inner}</a>` : `<div${k}>${inner}</div>`}</li>`; }).join('')}</ul>`;
   return `<h1>${J.name} movement</h1>${picker()}${planes()}
   <div class="deg"><span id="deg"></span><small id="degname"></small></div>
   <input id="angle" type="range" min="${J.min}" max="${J.max}" value="${a}" aria-label="${J.name} angle in degrees">
-  <div class="ends"><span>${J.min ? `${J.neg.name} ${-J.min}°` : turn ? 'Arm at the side' : 'Straight'}</span><span>${J.pos.name} ${J.max}°</span></div>
+  <div class="ends"><span>${J.min ? `${J.neg.name} ${-J.min}°` : turn === 'abduction' ? 'Arm at the side' : 'Straight'}</span><span>${J.pos.name} ${J.max}°</span></div>
   <div class="pick" role="group" aria-label="Direction"><button type="button" id="d-pos" aria-pressed="${dir > 0}">${clin ? J.pos.name : J.pos.plain}</button><button type="button" id="d-neg" aria-pressed="${dir < 0}">${clin ? J.neg.name : J.neg.plain}</button></div>
   <div id="does"><h2>${D.name}</h2><p class="lead">${does}</p></div>
   <h2>${clin ? 'Main muscles and their nerves' : 'What does the pulling'}</h2>${muscles}
@@ -228,8 +243,7 @@ function movePanel() {
 const picker = () => `${JOINTS[joint] ? `<div class="tabs"><a href="#move-${joint}" ${MF.on ? '' : 'aria-current="true"'}>Muscles</a><a href="#forces-${joint}" ${MF.on ? 'aria-current="true"' : ''}>Forces</a></div>` : ''}
   <div class="pick">${PARTS.map(([k, name]) => `<a href="#${MF.on && JOINTS[k] ? MF.squat && JOINTS[k].limb === 'leg' ? 'squat' : 'forces' : 'move'}-${k}" ${k === joint ? 'aria-current="true"' : ''}>${name}</a>`).join('')}</div>`;
 // every movement this joint can make
-const FIRST = { shoulder: 'Forward and back', elbow: 'Bend and straighten', wrist: 'Bend and straighten', hip: 'Forward and back', knee: 'Bend and straighten', ankle: 'Up and down' };
-const planes = () => `<div class="planes" role="group" aria-label="Movements">${[...(JOINTS[joint] ? [['', FIRST[joint], `${JOINTS[joint].pos.name} and ${JOINTS[joint].neg.name.toLowerCase()}`]] : []), ...Object.entries(TURNS[joint] || {}).map(([k, t]) => [k, t.tab, t.clin])].map(([k, a, b]) => `<a href="#move-${joint}${k ? '-' + k : ''}" ${k === turn ? 'aria-current="true"' : ''}><b>${clin ? b : a}</b><span>${clin ? a : b}</span></a>`).join("")}</div>`;
+const planes = () => `<div class="planes" role="group" aria-label="Movements">${Object.entries(TURNS[joint]).map(([k, t]) => `<a href="#move-${joint}${k === 'flexion' ? '' : '-' + k}" ${k === turn ? 'aria-current="true"' : ''}><b>${clin ? t.clin : t.tab}</b><span>${clin ? t.tab : t.clin}</span></a>`).join('')}</div>`;
 const GROUP = { shoulder: { 1: ['front of the shoulder', 'Shoulder flexors'], '-1': ['back of the shoulder and side of the back', 'Shoulder extensors'] }, elbow: { 1: ['front of the upper arm (biceps side)', 'Elbow flexors'], '-1': ['back of the upper arm (triceps)', 'Elbow extensors'] }, wrist: { 1: ['palm side of the forearm', 'Wrist flexors'], '-1': ['back of the forearm', 'Wrist extensors'] },
   hip: { 1: ['front of the hip', 'Hip flexors'], '-1': ['buttock and hamstrings', 'Hip extensors'] }, knee: { 1: ['back of the thigh (hamstrings)', 'Knee flexors'], '-1': ['front of the thigh (quadriceps)', 'Knee extensors'] }, ankle: { 1: ['shin muscles', 'Dorsiflexors'], '-1': ['calf', 'Plantarflexors'] } };
 function forcePanel() {
@@ -269,7 +283,7 @@ function readout() {
   $('#deg').textContent = Math.abs(a) + '°'; $('#degname').textContent = a > 0 ? J.pos.name.toLowerCase() : a < 0 ? J.neg.name.toLowerCase() : 'neutral'; $('#angle').value = a;
 }
 function setAngle(v) {
-  if (MF.on) { if (squatting()) MF.depth = v; else Move.ang[joint] = v; readout(); forceOut(); drawMove(); return; }
+  if (MF.on) { if (squatting()) MF.depth = v; else put(v); readout(); forceOut(); drawMove(); return; }
   const old = angle(); if (v === old) return;
   put(v); const d = v > old ? 1 : -1;
   if (d !== dir) { dir = d; const f = document.activeElement?.id; refreshMove(); if (f) document.getElementById(f)?.focus(); } else readout();
@@ -298,7 +312,7 @@ function drawTools() {
   } else if (view === 'levels') {
     tools.innerHTML = `<div class="seg" role="group" aria-label="Side of body"><button type="button" aria-pressed="${!back}">Front</button><button type="button" aria-pressed="${back}">Back</button></div>`;
     tools.querySelectorAll('button').forEach((b, i) => b.onclick = () => { back = !!i; if (lvl && !ZONES[back ? 'back' : 'front'][lvl.id]) { location.hash = 'levels'; } drawTools(); drawLevels(); });
-  } else tools.innerHTML = '';
+  } else tools.innerHTML = MF.on ? '' : '<div class="key"><i></i>Pulling<i class="off"></i>Not pulling</div>';
 }
 
 /* ---------- routing ---------- */
@@ -322,8 +336,8 @@ function render() {
 const draw = () => view === 'nerves' ? drawNerves() : view === 'levels' ? drawLevels() : drawMove();
 function route() {
   const h = location.hash.slice(1), was = view; cancelAnimationFrame(playing);
-  const L = LEVELS.find(l => l.key === h), mj = h.match(/^(move|forces|squat)-(\w+)(?:-(\w+))?$/), j = mj && (JOINTS[mj[2]] || mj[1] === 'move' && TURNS[mj[2]]) ? mj[2] : '', tn = j && mj[1] === 'move' ? TURNS[j]?.[mj[3]] ? mj[3] : JOINTS[j] ? '' : Object.keys(TURNS[j])[0] : '';
-  if (j) { MF.on = mj[1] !== 'move'; MF.squat = mj[1] === 'squat' && JOINTS[j].limb === 'leg'; if (joint !== j || turn !== tn) dir = 1; turn = tn; }
+  const L = LEVELS.find(l => l.key === h), mj = h.match(/^(move|forces|squat)-(\w+)(?:-(\w+))?$/), j = mj && (JOINTS[mj[2]] || mj[1] === 'move' && TURNS[mj[2]]) ? mj[2] : '', tn = j && mj[1] === 'move' ? TURNS[j]?.[mj[3]] ? mj[3] : 'flexion' : '';
+  if (j) { MF.on = mj[1] !== 'move'; MF.squat = mj[1] === 'squat' && JOINTS[j].limb === 'leg'; if (joint !== j || turn !== tn) dir = 1; turn = tn; if (MF.on) Move.rest(j); }
   if (L) { view = 'levels'; lvl = L; if (!ZONES[back ? 'back' : 'front'][L.id]) back = !back; }
   else if (h === 'levels') { view = 'levels'; lvl = null; }
   else if (j || h === 'movement') { view = 'movement'; if (j) joint = j; }
@@ -349,8 +363,8 @@ const INDEX = [
   ...Object.entries(NERVES).map(([id, n]) => ({ t: n.name, s: n.roots || n.short || '', k: key(id), all: [n.plain, n.clin, n.motor, n.sensory, n.issue, n.test, ...(TESTS[id] || []).map(t => t[0]), ...(n.table || []).flat()].join(' ') })),
   ...LEVELS.map(l => ({ t: `${l.id} level`, s: l.skin, k: l.key, all: [l.skin, l.move, l.reflex].join(' ') })),
   { t: 'Standing squat forces', s: 'Hip, knee and ankle load', k: 'squat-knee', all: 'barbell squat kneecap patellofemoral quadriceps' },
-  ...Object.entries(TURNS).flatMap(([k, T]) => Object.entries(T).map(([n, j]) => { const name = PARTS.find(p => p[0] === k)[1]; return { t: `${name}: ${j.tab.toLowerCase()}`, s: j.clin, k: `move-${k}-${n}`, all: [name, 'movement lateral side flexion spine trunk'.split(' ').filter(w => k === 'back' || k === 'neck' || w === 'movement').join(' '), ...[j.pos, j.neg].flatMap(d => [d.name, d.plain, ...d.muscles.map(m => m[0])])].join(' ') }; })),
-  ...Object.entries(JOINTS).map(([k, j]) => ({ t: `${j.name} movement`, s: `${j.pos.name}, ${j.neg.name.toLowerCase()}`, k: 'move-' + k, all: 'force load leverage weight ' + [j.pos, j.neg].flatMap(d => [d.plain, ...d.muscles.map(m => m[0])]).join(' ') }))];
+  ...Object.entries(TURNS).flatMap(([k, T]) => Object.entries(T).map(([n, j]) => { const name = PARTS.find(p => p[0] === k)[1]; return { t: `${name}: ${j.tab.toLowerCase()}`, s: j.clin, k: n === 'flexion' ? 'move-' + k : `move-${k}-${n}`, all: [name, 'movement lateral side flexion spine trunk'.split(' ').filter(w => k === 'back' || k === 'neck' || w === 'movement').join(' '), ...[j.pos, j.neg].flatMap(d => [d.name, d.plain, ...d.muscles.map(m => m[0])])].join(' ') }; })),
+  ...Object.entries(JOINTS).map(([k, j]) => ({ t: `${j.name} forces`, s: 'Leverage, muscle pull and joint load', k: 'forces-' + k, all: 'force load leverage weight' }))];
 const box = $('#search'), hits = $('#hits');
 box.addEventListener('input', () => {
   const words = box.value.toLowerCase().split(/\s+/).filter(Boolean); hits.hidden = !words.length; if (!words.length) return;
@@ -364,5 +378,5 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('#find')) 
 
 let size = ''; const ro = new ResizeObserver(() => { const s = fig.clientWidth + 'x' + fig.clientHeight; if (s !== size) { size = s; vb = null; draw(); } });
 route(); ro.observe(fig);
-document.fonts?.ready.then(() => { if (view !== 'movement') draw(); });
+document.fonts?.ready.then(() => draw());
 }

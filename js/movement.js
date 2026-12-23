@@ -69,7 +69,6 @@ const Move = (() => {
     const { skins, bones, mus, forces: fo } = scene;
     Paint.draw(scene.vb, skins, [...bones.map(b => ({ ...b, a: hot && !hot.startsWith('Bone') ? .55 : 1 })), ...mus.map(m => hot ? { ...m, a: m.name === hot ? 1 : .13, tint: m.name === hot ? [1, .35, .2, .22] : null } : m.on ? { ...m, a: 1, tint: [.95, .2, .1, .14] } : m.mine ? { ...m, a: fo ? .5 : .92, tint: [.95, .8, .74, .5] } : { ...m, a: .3, tint: [.9, .78, .72, .35] })], .34);
   }
-  const setHot = n => { if (n === hot) return; hot = n; if (scene) paint(); };
   function forces(id, C = chain(JOINTS[id].limb), angle) {
     const limb = JOINTS[id].limb, pull = dir => pullDir(id, dir, C).u;
     return Forces.solve({ joint: id, a: C.a, angle: angle ?? angleOf(id, C), mass: F.mass, height: F.height, load: F.load[loadKey(limb)], squat: C.squat, pull });
@@ -91,15 +90,14 @@ const Move = (() => {
       const A = { a, p, lean: C.lean }; skins.push(...skinOf('arm', A)); bones.push(...bonesOf('arm', A).map(b => ({ ...b, a: .5 })));
     }
     skins.push(...skinOf(limb, C)); bones.push(...bonesOf(limb, C));
-    const labels = [], mus = M[limb].map(([name, joint, side]) => {
+    const mus = M[limb].filter(q => q[1] === id && q[2] === dir).map(([name, joint, side]) => {
       const on = joint === id && side === dir, mine = joint === id, m = { ...strip('m-' + name.toLowerCase().replace(/ /g, '-'), limb, MUSCLES[name], C, true), name, on, mine };
-      const c = m.mid, mid = c[Math.round(c.length * .5)];
+      const c = m.mid;
       s += `<path class="hit" data-h="m:${name}" d="M${c.map(f).join('L')}" ${Paint.ok ? '' : `style="stroke:${on ? '#c23b2a' : '#d9a59a'}"`}/>`;
-      if (!res && mine && name !== 'Brachialis' && !(name === 'Latissimus dorsi')) labels.push({ name, on, x: mid[0], y: mid[1] });
       return m;
     });
     scene = { skins, bones, mus: mus.sort((p, q) => p.on - q.on || p.mine - q.mine), forces: !!res, vb: null };
-    if (res) { s += forceArt(res, C, id, ji, labels); }
+    if (res) { s += forceArt(res, C, id, ji); }
     // available range + drag handle
     const base = ang[id], sign = id === 'knee' ? -1 : 1, d0 = C.a[ji] - sign * base, rad = 58, o = C.p[ji];
     const ray = (v, r = rad) => { const u = unit(d0 + sign * v); return [o[0] + u[0] * r, o[1] + u[1] * r]; };
@@ -108,13 +106,12 @@ const Move = (() => {
     if (res) s += `<circle class="piv" cx="${o[0]}" cy="${o[1]}" r="6"/>` + (C.squat ? '' : `<circle id="grab" class="grab ring" cx="${e[0]}" cy="${e[1]}" r="19"/>`);
     else s += `<path d="${arc(J.min, J.max)}" class="arc"/><path d="${arc(0, base)}" class="arc now"/><circle class="piv" cx="${o[0]}" cy="${o[1]}" r="6"/><circle id="grab" class="grab" cx="${e[0]}" cy="${e[1]}" r="15"/>`;
     svg.innerHTML = s;
-    return labels;
   }
   function arrow(x, y, u, n, cls, key) { // from (x, y) along u
     const X = x + u[0] * n, Y = y + u[1] * n, h = 13, b = [X - u[0] * h, Y - u[1] * h];
     return `<g class="fa ${cls}" data-h="f:${key}"><path d="M${f([x, y])}L${f(b)}"/><path class="hd" d="M${f([X, Y])}L${f([b[0] - u[1] * 7, b[1] + u[0] * 7])}L${f([b[0] + u[1] * 7, b[1] - u[0] * 7])}Z"/></g>`;
   }
-  function forceArt(r, C, id, ji, labels) {
+  function forceArt(r, C, id, ji) {
     const limb = JOINTS[id].limb, o = C.p[ji], load = F.load[loadKey(limb)], big = Math.max(r.pull, r.joint, r.out?.force || 0, 1), size = n => Math.max(24, 125 * n / big);
     const { a, u } = pullDir(id, r.dir, C);
     let s = '', edge = 0;
@@ -124,11 +121,11 @@ const Move = (() => {
     else if (load) { const [i, t] = r.spot; q = [C.p[i][0] + (C.p[i + 1][0] - C.p[i][0]) * t, C.p[i][1] + (C.p[i + 1][1] - C.p[i][1]) * t]; const w = edge = 12 + Math.sqrt(load) * 2.6; s += `<circle class="iron" cx="${q[0]}" cy="${q[1]}" r="${w}"/><circle class="hub" cx="${q[0]}" cy="${q[1]}" r="4"/>`; }
     if (q && r.out && Math.abs(q[0] - o[0]) > 6) { // leverage: sideways distance from joint to the line of the weight
       s += `<path class="lev" data-h="f:lever" d="M${f([o[0], o[1]])}H${q[0].toFixed(1)}M${f([q[0], o[1]])}V${q[1].toFixed(1)}"/>`;
-      labels.push({ kind: 'lever', x: (o[0] + q[0]) / 2, y: o[1] });
+     
     }
-    if (q && r.out) { s += arrow(q[0], q[1] + edge, [0, C.squat ? -1 : 1], size(r.out.force) + 6, 'w', C.squat ? 'floor' : 'load'); labels.push({ kind: C.squat ? 'floor' : 'load', x: q[0], y: q[1] + (C.squat ? -14 : edge + 10) }); }
-    if (r.pull > 5) { s += arrow(a[0], a[1], u, size(r.pull), 'm', 'pull'); labels.push({ kind: 'pull', x: a[0] + u[0] * 18, y: a[1] + u[1] * 18 }); }
-    if (r.joint > 5) { const v = [r.jointVec[0] / r.joint, r.jointVec[1] / r.joint], n = size(r.joint); s += arrow(o[0] - v[0] * n, o[1] - v[1] * n, v, n, 'j', 'joint'); labels.push({ kind: 'joint', x: o[0] - v[0] * n * .6, y: o[1] - v[1] * n * .6 }); }
+    if (q && r.out) { s += arrow(q[0], q[1] + edge, [0, C.squat ? -1 : 1], size(r.out.force) + 6, 'w', C.squat ? 'floor' : 'load'); }
+    if (r.pull > 5) { s += arrow(a[0], a[1], u, size(r.pull), 'm', 'pull'); }
+    if (r.joint > 5) { const v = [r.jointVec[0] / r.joint, r.jointVec[1] / r.joint], n = size(r.joint); s += arrow(o[0] - v[0] * n, o[1] - v[1] * n, v, n, 'j', 'joint'); }
     return s;
   }
   // angle the pointer asks for, nearest to the current one
@@ -139,12 +136,15 @@ const Move = (() => {
   }
   // box that holds the limb through this joint's whole range
   function box(id) {
-    if (sq(JOINTS[id].limb)) return [-215, -485, 520, 880];
+    if (sq(JOINTS[id].limb)) { // standing to deep squat, with the arms held out
+      const keep = F.depth, b = [-190, 0, 0, 400]; for (F.depth = 20; F.depth <= 100; F.depth += 10) { const C = chain('leg'), s = rig('leg', -1, REST.arm.j[0], C), h = rig('leg', -1, [10, -14], C); b[1] = Math.min(b[1], h[1] - 16); b[2] = Math.max(b[2], s[0] + LEN.arm[0] + LEN.arm[1] + LEN.arm[2] + 20); }
+      F.depth = keep; return [b[0], b[1], b[2] - b[0], b[3] - b[1]];
+    }
     const J = JOINTS[id], keep = ang[id]; let b = J.limb === 'arm' ? [-60, -60, 60, 120] : [-70, -120, 60, 60];
     if (id === 'shoulder') b[1] = -175;
     for (let v = J.min; v <= J.max; v += 5) { ang[id] = v; chain(J.limb).p.forEach(([x, y]) => { b = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]; }); }
-    ang[id] = keep; const m = 34; return [b[0] - m, b[1] - m, b[2] - b[0] + 2 * m, b[3] - b[1] + 2 * m];
+    ang[id] = keep; const m = 34; return [b[0] - m, b[1] - m, b[2] - b[0] + 2 * m, b[3] - b[1] + 2 * m + 80]; // room below for the arrow of a hanging weight
   }
-  const reach = id => { const p = chain(JOINTS[id].limb).p, b = box(id); const down = p[3][1] > b[1] + b[3] * .5, y = p.map(q => q[1]); return { low: down ? -1 : 1, from: down ? Math.min(...y) : Math.max(...y) }; }; // labels go above a hanging arm, below a raised one
-  return { ang, reach, paint, setHot, draw, aim, box, F, forces, sweep, loadKey, sq, pose };
+  const rest = id => { for (const k in JOINTS) if (k !== id) ang[k] = JOINTS[k].start; }; // put the other joints back to their usual position
+  return { ang, rest, paint, draw, aim, box, F, forces, sweep, loadKey, sq, pose };
 })();

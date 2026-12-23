@@ -9,8 +9,8 @@ const PARTS = [['neck', 'Neck'], ['back', 'Back'], ['shoulder', 'Shoulder'], ['e
 const TURNS = {
   shoulder: {
     abduction: { tab: 'Out to the side', clin: 'Abduction and adduction', min: 0, max: 180, start: 60,
-      pos: { name: 'Abduction', plain: 'Lifting the arm out to the side', does: 'Takes the arm away from the body, out and up. You use it to reach a high shelf to one side, or put on a coat.', on: ['Supraspinatus', 'Middle deltoid', 'Serratus anterior'],
-        muscles: [['Supraspinatus', 'C5, C6', 'brachial', 'Suprascapular', 'Helps start the lift and keeps the ball centred in its socket'], ['Middle deltoid', 'C5, C6', 'axillary', 'Axillary', 'The main lifter'], ['Serratus anterior', 'C5 to C7', 'brachial', 'Long thoracic', 'Turns the shoulder blade upward so the arm can pass shoulder height'], ['Trapezius', 'C3, C4', 'cranial', 'Accessory (cranial XI)', 'Works with serratus anterior to turn the shoulder blade']] },
+      pos: { name: 'Abduction', plain: 'Lifting the arm out to the side', does: 'Takes the arm away from the body, out and up. You use it to reach a high shelf to one side, or put on a coat.', on: ['Supraspinatus', 'Middle deltoid', 'Serratus anterior', 'Trapezius'],
+        muscles: [['Supraspinatus', 'C5, C6', 'brachial', 'Suprascapular', 'Helps start the lift and keeps the ball centred in its socket'], ['Middle deltoid', 'C5, C6', 'axillary', 'Axillary', 'The main lifter'], ['Serratus anterior', 'C5 to C7', 'brachial', 'Long thoracic', 'Turns the shoulder blade upward so the arm can pass shoulder height'], ['Trapezius', 'C3, C4', 'cranial', 'Accessory (cranial XI)', 'Works with serratus anterior to turn the shoulder blade', 'Trapezius']] },
       neg: { name: 'Adduction', plain: 'Pulling the arm down to the side', does: 'Brings the arm back towards the body against resistance, as in a pull-up or squeezing something under the arm.', on: ['Pectoralis major', 'Latissimus dorsi', 'Teres major'],
         muscles: [['Latissimus dorsi', 'C6 to C8', 'brachial', 'Thoracodorsal', 'The big pulling muscle of the back'], ['Pectoralis major', 'C5 to T1', 'brachial', 'Medial and lateral pectoral', 'Pulls the arm in and across the chest'], ['Teres major', 'C5 to C7', 'brachial', 'Lower subscapular', 'Helps latissimus dorsi']] },
       note: 'Watch the shoulder blade turn as the arm rises. The arm bone also has to roll outward to clear the bone above it, which is why lifting with the thumb up usually feels easier.' },
@@ -100,7 +100,8 @@ const TURNS = {
         muscles: [['Right external oblique', 'T7 to T12', 'thoracic', 'Lower intercostal', 'Turns the chest to the opposite side'], ['Left internal oblique', 'T7 to L1', 'thoracic', 'Lower intercostal and first lumbar', 'Turns the chest to its own side']] },
       note: 'Most of the turn comes from the upper back. The joints of the lower back face the wrong way to allow much, only a degree or two at each level.' } }
 };
-/* the same for the forward-and-back movements in data-moves.js */
+/* The forward-and-back movements share their wording with the Forces page (data-moves.js), so they are built from it.
+   DOES: what each direction does. FIRST: name on the button. */
 const DOES = {
   shoulder: ['Lifts the arm forward and up, as when reaching for a shelf in front of you.', 'Takes the arm back behind you, as when rowing or pushing up from a chair.'],
   elbow: ['Brings the hand towards the shoulder, as when eating or lifting a bag.', 'Straightens the arm, as when pushing a door or doing a press-up.'],
@@ -109,3 +110,9 @@ const DOES = {
   knee: ['Brings the heel towards the buttock, and lifts the foot clear when you walk.', 'Straightens the leg, as when standing up or kicking.'],
   ankle: ['Lifts the foot so the toes don’t catch when you walk.', 'Pushes the ball of the foot down, as when standing on tiptoe or pushing off.']
 };
+const FIRST = { shoulder: 'Forward and back', elbow: 'Bend and straighten', wrist: 'Bend and straighten', hip: 'Forward and back', knee: 'Bend and straighten', ankle: 'Up and down' };
+for (const [j, J] of Object.entries(JOINTS)) {
+  const drawn = m => ({ 'Biceps brachii': 'Biceps', 'Triceps brachii': 'Triceps', 'Extensor carpi radialis longus and brevis': 'Extensor carpi radialis' })[m] || m;
+  const side = (d, i) => ({ ...d, does: DOES[j][i], on: d.muscles.map(m => drawn(m[0])), muscles: d.muscles.map(m => [...m.slice(0, 4), '', drawn(m[0])]) });
+  TURNS[j] = { flexion: { tab: FIRST[j], clin: `${J.pos.name} and ${J.neg.name.toLowerCase()}`, min: J.min, max: J.max, start: J.start, note: J.note, pos: side(J.pos, 0), neg: side(J.neg, 1) }, ...TURNS[j] };
+}

@@ -4,7 +4,10 @@ if ('serviceWorker' in navigator && 'caches' in window && isSecureContext) addEv
   if (navigator.connection?.saveData) return;
   if (!navigator.serviceWorker.controller) await new Promise(go => navigator.serviceWorker.addEventListener('controllerchange', go, { once: true }));
   await new Promise(go => setTimeout(go, 3000));
-  const files = [...Object.keys(PLATES), ...Object.values(SHEETS).flatMap(s => [s.base, ...Object.values(s.m)].map(l => l.f.replace('.webp', '')))].map(n => `img/${n}.webp`);
-  const next = async () => { for (let f; f = files.shift();) try { if (!await caches.match(new URL(f, document.baseURI).href)) await (await fetch(f)).blob(); } catch { return; } };
+  const sheets = Object.values(SHEETS).flatMap(s => [s.base, ...Object.values(s.m)].map(l => `img/${l.f}`)), files = [...Object.keys(PLATES).map(n => `img/${n}.webp`), ...sheets];
+  // sheets carry a version (?v=) so that an old saved picture is never paired with a new layout; drop the ones no longer used
+  const full = f => new URL(f, document.baseURI).href, keep = new Set(sheets.map(full));
+  for (const n of await caches.keys()) if (n.startsWith(`app:${new URL('.', document.baseURI).pathname}:`)) { const c = await caches.open(n); for (const r of await c.keys()) if (r.url.includes('/img/t-') && !keep.has(r.url)) await c.delete(r); }
+  const next = async () => { for (let f; f = files.shift();) try { if (!await caches.match(full(f))) await (await fetch(f)).blob(); } catch { return; } };
   await Promise.all([next(), next(), next()]);
 });
