@@ -64,9 +64,9 @@ const Turn = (() => {
       const parts = sets.map(split), wide = sides.map((_, i) => Math.max(...parts.map(p => Math.max(0, ...p[i].map(n => size[n])))));
       for (const gap of [18, 9]) for (let v = 0; v <= 10; v++) {
         const run = per * lh + (per - 1) * gap, room = H - 2 * edge - run - (W < 500 ? 0 : 30); if (room < 0) continue;
-        const top = Math.max(edge + room * v / 10, W < 500 && !sides.includes(1) ? 0 : 58); // the zoom buttons are top right
+        const top = Math.max(edge + room * v / 10, W < 500 && !sides.includes(1) ? 0 : 62); // the zoom buttons are top right
          if (top + run > H - (W < 500 ? edge : 44)) continue; const rects = sides.map((d, i) => d ? [W - edge - wide[i], top, W - edge, top + run] : [edge, top, edge + wide[i], top + run]);
-        const clear = (z, ox, oy) => S.g.every(([x, y]) => { const a = ox + (x - bx) * z, b = oy + (y - by) * z; return a > 18 && a < W - 18 && b > 18 && b < H - 18 && (a < W - 118 || b > 70) && rects.every(([x0, y0, x1, y1]) => a > x1 + 26 || a < x0 - 26 || b > y1 + 22 || b < y0 - 22); }) && rects.every(([x0, y0, x1, y1]) => solid.every(([x, y]) => { const a = ox + x * z, b = oy + y * z; return a > x1 + 10 || a + cw * z < x0 - 10 || b > y1 + 6 || b + rh * z < y0 - 6; }));
+        const clear = (z, ox, oy) => S.g.every(([x, y]) => { const a = ox + (x - bx) * z, b = oy + (y - by) * z; return a > 18 && a < W - 18 && b > 18 && b < H - 18 && (a < W - 122 || b > 74) && rects.every(([x0, y0, x1, y1]) => a > x1 + 26 || a < x0 - 26 || b > y1 + 22 || b < y0 - 22); }) && rects.every(([x0, y0, x1, y1]) => solid.every(([x, y]) => { const a = ox + x * z, b = oy + y * z; return a > x1 + 10 || a + cw * z < x0 - 10 || b > y1 + 6 || b + rh * z < y0 - 6; }));
         for (let z = zm; z > .1; z *= .96) {
           if (best && z / zm <= best.score) break; // cannot do better than this any more
           const sx = W - bw * z, oy = (H - bh * z) / 2;

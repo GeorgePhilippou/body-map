@@ -70,11 +70,11 @@ function labels(list, { left, both: two } = {}) {
   fig.querySelector('#labs')?.remove();
   const g = document.createElementNS(NS, 'g'); g.id = 'labs'; fig.append(g);
   const px = vb[2] / fig.clientWidth, small = fig.clientWidth < 500, fs = (small ? 14.5 : 16) * px, h = 26 * px, m = (small ? 10 : 18) * px, tools = 66 * px;
-  list = list.filter(l => shown(l.x, l.y) || two && !l.one && shown(-l.x, l.y)).sort((a, b) => a.y - b.y).map((l, i) => ({ ...l, left: two ? i % 2 === 1 : l.left ?? !!left }));
+  list = list.filter(l => shown(l.x, l.y) || two && !l.one && shown(-l.x, l.y)).sort((a, b) => a.y - b.y).map((l, i, all) => ({ ...l, left: two ? i % 2 === (small && all[0].go === 'cranial' ? 0 : 1) : l.left ?? !!left }));
   if (two) list.forEach(l => { if (l.left && !l.one) l.x = -l.x; });
   for (const side of [true, false]) {
     const L = list.filter(l => l.left === side); if (!L.length) continue;
-    const top = vb[1] + (side && small ? m : 58 * px) + h / 2, end = vb[1] + vb[3] - m - tools - h / 2, pitch = Math.min(h + (small ? 12 : 16) * px, L.length > 1 ? (end - top) / (L.length - 1) : 1e9);
+    const top = vb[1] + (side && small ? m : 62 * px) + h / 2, end = vb[1] + vb[3] - m - tools - h / 2, pitch = Math.min(h + (small ? 12 : 16) * px, L.length > 1 ? (end - top) / (L.length - 1) : 1e9);
     // sit as close to its own part as the spacing allows
     const run = []; L.forEach((l, i) => { run.push({ s: l.y - i * pitch, n: 1 }); while (run.length > 1 && run.at(-2).s / run.at(-2).n > run.at(-1).s / run.at(-1).n) { const b = run.pop(); run.at(-1).s += b.s; run.at(-1).n += b.n; } });
     let i = 0; run.forEach(r => { for (let k = 0; k < r.n; k++, i++) L[i].ly = Math.min(Math.max(r.s / r.n + i * pitch, top + i * pitch), end - (L.length - 1 - i) * pitch); });
@@ -218,7 +218,7 @@ const row = (t, d) => d ? `<div><dt>${t}</dt><dd>${d}</dd></div>` : '';
 function nervePanel() {
   const n = NERVES[sel], ch = kids(sel), path = line(sel).slice(0, -1), sib = n.p ? kids(n.p) : [], i = sib.indexOf(sel);
   const cl = n.clin || '';
-  return `<div class="crumb">${path.map(p => link(p, NERVES[p].short || NERVES[p].name) + '<span>/</span>').join('')}</div><h1>${n.name}</h1>
+  return `<div class="crumb">${path.map(p => link(p, NERVES[p].short || NERVES[p].name)).join('<span>/</span>')}</div><h1>${n.name}</h1>
   ${n.roots ? `<div class="roots">${clin ? '' : 'Comes from '}${n.roots}</div>` : ''}
   <p class="lead">${clin && cl ? cl : n.plain}</p>
   ${sel === 'body' ? '<p>Tap a nerve on the body, or start here:</p>' : ''}
@@ -254,7 +254,7 @@ function movePanel() {
   <p>${clin ? 'Muscles listed act concentrically against resistance. Under gravity, the same group often controls the opposite movement eccentrically. Ranges are commonly quoted adult values and vary with age, sex and method.' : 'Muscles only pull, so they work in pairs: as one side shortens, the other lengthens. Your own range may be more or less than shown.'}</p>`;
 }
 const picker = () => `${JOINTS[joint] ? `<div class="tabs"><a href="#move-${joint}" ${MF.on ? '' : 'aria-current="true"'}>Muscles</a><a href="#forces-${joint}" ${MF.on ? 'aria-current="true"' : ''}>Forces</a></div>` : ''}
-  <div class="pick">${PARTS.map(([k, name]) => `<a href="#${MF.on && JOINTS[k] ? MF.squat && JOINTS[k].limb === 'leg' ? 'squat' : 'forces' : 'move'}-${k}" ${k === joint ? 'aria-current="true"' : ''}>${name}</a>`).join('')}</div>`;
+  <div class="pick joints">${PARTS.map(([k, name]) => `<a href="#${MF.on && JOINTS[k] ? MF.squat && JOINTS[k].limb === 'leg' ? 'squat' : 'forces' : 'move'}-${k}" ${k === joint ? 'aria-current="true"' : ''}>${name}</a>`).join('')}</div>`;
 // every movement this joint can make
 const planes = () => `<div class="planes" role="group" aria-label="Movements">${Object.entries(TURNS[joint]).map(([k, t]) => `<a href="#move-${joint}${k === 'flexion' ? '' : '-' + k}" ${k === turn ? 'aria-current="true"' : ''}><b>${clin ? t.clin : t.tab}</b><span>${clin ? t.tab : t.clin}</span></a>`).join('')}</div>`;
 const GROUP = { shoulder: { 1: ['front of the shoulder', 'Shoulder flexors'], '-1': ['back of the shoulder and side of the back', 'Shoulder extensors'] }, elbow: { 1: ['front of the upper arm (biceps side)', 'Elbow flexors'], '-1': ['back of the upper arm (triceps)', 'Elbow extensors'] }, wrist: { 1: ['palm side of the forearm', 'Wrist flexors'], '-1': ['back of the forearm', 'Wrist extensors'] },
